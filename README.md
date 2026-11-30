@@ -1,5 +1,10 @@
 # dropbear_firmware
 
+[Dropbear](https://github.com/Hyperspawn/Dropbear) › [Hardware](https://github.com/Hyperspawn/dropbear_hardware) › **dropbear_firmware**
+
+[![code: PolyForm Noncommercial](https://img.shields.io/badge/code-PolyForm%20Noncommercial%201.0-1f6feb)](LICENSE) [![assets: CC BY-NC-SA 4.0](https://img.shields.io/badge/assets-CC%20BY--NC--SA%204.0-8250df)](LICENSE-ASSETS)
+
+
 [![Firmware CI](https://github.com/Hyperspawn/dropbear_firmware/actions/workflows/ci.yml/badge.svg)](https://github.com/Hyperspawn/dropbear_firmware/actions/workflows/ci.yml)
 
 ESP32 firmware for real-time actuator control over CAN bus, with modular configs per limb.
@@ -130,6 +135,11 @@ Please keep per-limb constants in `include/limb_config.h` and CAN parameters in 
 
 ---
 
-## License
+## How it fits
 
-MIT — see [LICENSE](LICENSE).
+Part of **Hardware** (CAD, printed parts, BOM, electronics and firmware). Hub: [dropbear_hardware](https://github.com/Hyperspawn/dropbear_hardware). Neighbours: [dropbear_hardware](https://github.com/Hyperspawn/dropbear_hardware), [dropbear_cad](https://github.com/Hyperspawn/dropbear_cad), [dropbear_carapace](https://github.com/Hyperspawn/dropbear_carapace), [dropbear_printables](https://github.com/Hyperspawn/dropbear_printables), [dropbear_bom](https://github.com/Hyperspawn/dropbear_bom), [dropbear_electronics](https://github.com/Hyperspawn/dropbear_electronics), [Dropbear-Neck-Assembly](https://github.com/Hyperspawn/Dropbear-Neck-Assembly), [dropbear-feet](https://github.com/Hyperspawn/dropbear-feet).
+The whole ecosystem: [Dropbear](https://github.com/Hyperspawn/Dropbear) (start there) · docs: [dropbear_docs](https://github.com/Hyperspawn/dropbear_docs).
+
+## Licence
+
+Code: [PolyForm Noncommercial 1.0.0](LICENSE). Everything else (CAD, models, docs, images, video, data, weights): [CC BY-NC-SA 4.0](LICENSE-ASSETS). Noncommercial use, sharing and remixing are welcome; commercial use needs a license from [Hyperspawn](https://hyperspawn.co) (priyanshu@hyperspawn.co). Files published here before 2026-11-30 keep the MIT licence they were published under (LICENSE-2025). "Dropbear" and "Hyperspawn" are trademarks: see [TRADEMARKS.md](TRADEMARKS.md).
