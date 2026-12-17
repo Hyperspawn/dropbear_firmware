@@ -31,7 +31,8 @@
 #define CAN_RX_PIN  5   // SN65HVD230 CRX → ESP32 GPIO
 
 // ─── Bus parameters ───────────────────────────────────────────────────────────
-#define CAN_BITRATE    1000E3   // 1 Mbit/s
+#define CAN_BITRATE    1000000  // 1 Mbit/s, informational only: the TWAI bit timing
+                                // comes from TWAI_TIMING_CONFIG_1MBITS() in main.cpp
 
 // ─── Node ID table ────────────────────────────────────────────────────────────
 #define NODE_BRAIN      0x01
