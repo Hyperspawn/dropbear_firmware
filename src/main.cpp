@@ -9,14 +9,14 @@
  */
 
 #include <Arduino.h>
-#include <ESP32CAN.h>
-#include <CAN_config.h>
+#include "driver/twai.h"   // ESP-IDF TWAI (CAN) driver, ships with arduino-esp32
 #include "can_config.h"
 #include "limb_config.h"
 
-// ─── Globals ─────────────────────────────────────────────────────────────────
-static CAN_device_t CAN_cfg;
+// Bit timing below is TWAI_TIMING_CONFIG_1MBITS(); keep it in step with CAN_BITRATE
+static_assert(CAN_BITRATE == 1000000, "CAN_BITRATE changed: update the TWAI timing config in setup()");
 
+// ─── Globals ─────────────────────────────────────────────────────────────────
 static int16_t joint_positions[LIMB_JOINT_COUNT] = {0};
 static int16_t joint_setpoints[LIMB_JOINT_COUNT] = {0};
 static uint32_t last_heartbeat_ms = 0;
@@ -24,39 +24,40 @@ static uint32_t last_heartbeat_ms = 0;
 // ─── CAN helpers ─────────────────────────────────────────────────────────────
 
 void can_send_heartbeat() {
-    CAN_frame_t frame;
-    frame.FIR.B.FF = CAN_frame_std;
-    frame.MsgID    = ((uint32_t)CAN_NODE_ID << 4) | MSG_HEARTBEAT;
-    frame.FIR.B.DLC = 1;
-    frame.data.u8[0] = LIMB_ID;
-    ESP32Can.CANWriteFrame(&frame);
+    twai_message_t frame = {};   // flags = 0 → standard 11-bit data frame
+    frame.identifier       = ((uint32_t)CAN_NODE_ID << 4) | MSG_HEARTBEAT;
+    frame.data_length_code = 1;
+    frame.data[0] = LIMB_ID;
+    twai_transmit(&frame, 0);    // non-blocking; drop if TX queue is full
 }
 
 void can_send_state() {
-    // Send joint states in two 8-byte frames when joint count > 4
-    CAN_frame_t frame;
-    frame.FIR.B.FF  = CAN_frame_std;
-    frame.MsgID     = ((uint32_t)CAN_NODE_ID << 4) | MSG_STATE;
-    frame.FIR.B.DLC = min(LIMB_JOINT_COUNT, 4) * 2;
-    for (int i = 0; i < frame.FIR.B.DLC / 2; i++) {
-        frame.data.u8[i * 2]     = (joint_positions[i] >> 8) & 0xFF;
-        frame.data.u8[i * 2 + 1] =  joint_positions[i]       & 0xFF;
+    // TODO: only joints 0-3 fit in one 8-byte frame. Limbs with > 4 joints
+    // (arms, legs) need a multi-frame STATE format agreed with the brain side.
+    twai_message_t frame = {};
+    frame.identifier       = ((uint32_t)CAN_NODE_ID << 4) | MSG_STATE;
+    frame.data_length_code = min(LIMB_JOINT_COUNT, 4) * 2;
+    for (int i = 0; i < frame.data_length_code / 2; i++) {
+        frame.data[i * 2]     = (joint_positions[i] >> 8) & 0xFF;
+        frame.data[i * 2 + 1] =  joint_positions[i]       & 0xFF;
     }
-    ESP32Can.CANWriteFrame(&frame);
+    twai_transmit(&frame, 0);
 }
 
 void can_handle_rx() {
-    CAN_frame_t frame;
-    while (ESP32Can.CANReadFrame(&frame) == ESP_OK) {
-        uint8_t src_node  = (frame.MsgID >> 4) & 0xFF;
-        uint8_t msg_type  =  frame.MsgID        & 0x0F;
+    twai_message_t frame;
+    while (twai_receive(&frame, 0) == ESP_OK) {   // drain RX queue, never block
+        if (frame.extd || frame.rtr) continue;    // standard data frames only
+
+        uint8_t src_node  = (frame.identifier >> 4) & 0xFF;
+        uint8_t msg_type  =  frame.identifier        & 0x0F;
 
         if (src_node != NODE_BRAIN) continue;
 
         if (msg_type == MSG_CMD_POS) {
-            for (int i = 0; i < LIMB_JOINT_COUNT && (i * 2 + 1) < frame.FIR.B.DLC; i++) {
-                joint_setpoints[i] = (int16_t)((frame.data.u8[i * 2] << 8)
-                                               | frame.data.u8[i * 2 + 1]);
+            for (int i = 0; i < LIMB_JOINT_COUNT && (i * 2 + 1) < frame.data_length_code; i++) {
+                joint_setpoints[i] = (int16_t)((frame.data[i * 2] << 8)
+                                               | frame.data[i * 2 + 1]);
             }
         }
     }
@@ -69,12 +70,14 @@ void setup() {
     Serial.printf("[dropbear] limb=%s  node_id=0x%02X  joints=%d\n",
                   LIMB_NAME, CAN_NODE_ID, LIMB_JOINT_COUNT);
 
-    CAN_cfg.speed     = (CAN_speed_t)CAN_BITRATE;
-    CAN_cfg.tx_pin_id = (gpio_num_t)CAN_TX_PIN;
-    CAN_cfg.rx_pin_id = (gpio_num_t)CAN_RX_PIN;
-    CAN_cfg.rx_queue  = xQueueCreate(10, sizeof(CAN_frame_t));
+    twai_general_config_t g_config = TWAI_GENERAL_CONFIG_DEFAULT(
+        (gpio_num_t)CAN_TX_PIN, (gpio_num_t)CAN_RX_PIN, TWAI_MODE_NORMAL);
+    g_config.rx_queue_len = 10;
+    twai_timing_config_t  t_config = TWAI_TIMING_CONFIG_1MBITS();
+    twai_filter_config_t  f_config = TWAI_FILTER_CONFIG_ACCEPT_ALL();
 
-    if (ESP32Can.CANInit() != 0) {
+    if (twai_driver_install(&g_config, &t_config, &f_config) != ESP_OK ||
+        twai_start() != ESP_OK) {
         Serial.println("[dropbear] CAN init FAILED — halting");
         while (true) delay(1000);
     }
